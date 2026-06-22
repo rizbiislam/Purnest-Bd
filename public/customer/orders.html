@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>My Orders – PureNest</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    .order-row{cursor:pointer;}
+    .order-row:hover{background:#fafafa;}
+    .order-detail{display:none;background:#fafafa;}
+    .order-detail.open{display:table-row;}
+    .order-detail td{padding:1rem 1.25rem;}
+    .order-item-line{display:flex;justify-content:space-between;padding:.4rem 0;border-bottom:1px solid #eee;font-size:.9rem;}
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="container">
+    <a class="logo" href="/">🌿 PureNest</a>
+    <div class="nav-links">
+      <a href="/products">Shop</a>
+      <a href="/cart">🛒 Cart</a>
+      <a href="/account" id="account-link" hidden>My Account</a>
+      <a href="/login" id="auth-link">Login</a>
+      <a href="#" id="logout-link" hidden>Logout</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-header"><h1>My Orders</h1></div>
+  <div class="card"><div class="card-body">
+    <div class="table-wrap">
+      <table class="table" style="width:100%;">
+        <thead>
+          <tr style="text-align:left;border-bottom:2px solid #eee;">
+            <th style="padding:.6rem .5rem;">Invoice</th>
+            <th style="padding:.6rem .5rem;">Date</th>
+            <th style="padding:.6rem .5rem;">Total</th>
+            <th style="padding:.6rem .5rem;">Payment</th>
+            <th style="padding:.6rem .5rem;">Status</th>
+          </tr>
+        </thead>
+        <tbody id="orders-body">
+          <tr><td colspan="5" style="padding:1.5rem;color:#999;">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div></div>
+</div>
+
+<footer><div class="container"><p>&copy; 2025 PureNest</p></div></footer>
+<script src="/js/api.js"></script>
+<script>
+const BADGE = {
+  pending: 'badge-warning', processing: 'badge-info',
+  shipped: 'badge-info', delivered: 'badge-success', cancelled: 'badge-danger'
+};
+
+function fmtDate(d) { return new Date(d).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }); }
+
+async function loadOrders() {
+  const tbody = document.getElementById('orders-body');
+  try {
+    const { data: orders } = await apiCall('/api/orders');
+    if (!orders.length) {
+      tbody.innerHTML = `<tr><td colspan="5" style="padding:2rem;text-align:center;color:#999;">
+        No orders yet. <a href="/products">Start shopping</a>.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = orders.map(o => `
+      <tr class="order-row" onclick="toggleDetail('${o.order_id}')" style="border-bottom:1px solid #eee;">
+        <td style="padding:.6rem .5rem;font-family:monospace;">${o.invoice_no || o.order_id.slice(0,8).toUpperCase()}</td>
+        <td style="padding:.6rem .5rem;">${fmtDate(o.created_at)}</td>
+        <td style="padding:.6rem .5rem;">$${parseFloat(o.total_amount).toFixed(2)}</td>
+        <td style="padding:.6rem .5rem;text-transform:capitalize;">${o.payment_method || '—'}</td>
+        <td style="padding:.6rem .5rem;"><span class="badge ${BADGE[o.status] || 'badge-info'}">${o.status}</span></td>
+      </tr>
+      <tr class="order-detail" id="detail-${o.order_id}"><td colspan="5"><div id="items-${o.order_id}">Loading items…</div></td></tr>
+    `).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5" style="padding:1.5rem;color:#c62828;">${err.message || 'Could not load orders.'}</td></tr>`;
+  }
+}
+
+const loadedDetails = new Set();
+async function toggleDetail(orderId) {
+  const row = document.getElementById(`detail-${orderId}`);
+  row.classList.toggle('open');
+  if (!row.classList.contains('open') || loadedDetails.has(orderId)) return;
+  loadedDetails.add(orderId);
+  try {
+    const order = await apiCall(`/api/orders/${orderId}`);
+    document.getElementById(`items-${orderId}`).innerHTML = `
+      <div style="margin-bottom:.5rem;color:#666;font-size:.85rem;">Shipping to: ${order.shipping_address || '—'}</div>
+      ${order.items.map(i => `
+        <div class="order-item-line">
+          <span>${i.product_name} × ${i.quantity}</span>
+          <span>$${(i.price * i.quantity).toFixed(2)}</span>
+        </div>
+      `).join('')}
+    `;
+  } catch (err) {
+    document.getElementById(`items-${orderId}`).innerHTML = `<span style="color:#c62828;">${err.message || 'Could not load order items.'}</span>`;
+  }
+}
+
+apiCall('/api/auth/me').then(({ user }) => {
+  const link = document.getElementById('auth-link');
+  link.textContent = user.firstName || user.email.split('@')[0];
+  link.href = user.role === 'admin' ? '/admin' : user.role === 'shop' ? '/shop' : '/account';
+  document.getElementById('account-link').hidden = false;
+  document.getElementById('logout-link').hidden = false;
+}).catch(() => { location.href = '/login'; });
+
+document.getElementById('logout-link').addEventListener('click', async (e) => {
+  e.preventDefault();
+  await apiCall('/api/auth/logout');
+  location.href = '/';
+});
+
+loadOrders();
+</script>
+</body>
+</html>

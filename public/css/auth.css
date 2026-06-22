@@ -1,0 +1,14 @@
+/* Auth page wrapper */
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f0f7f0,#e8f5e9);padding:2rem;}
+.auth-box{background:#fff;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.12);padding:2.5rem;width:100%;max-width:420px;}
+.auth-box .auth-logo{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:700;color:#2e7d32;text-align:center;margin-bottom:1.5rem;}
+.auth-box h2{text-align:center;margin-bottom:1.5rem;font-size:1.4rem;}
+.auth-link{text-align:center;margin-top:1.25rem;font-size:.9rem;color:#666;}
+.auth-link a{color:#2e7d32;font-weight:600;}
+
+/* OAuth */
+.auth-divider{display:flex;align-items:center;gap:.75rem;margin:1.25rem 0;color:#999;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--border,#e0e0e0);}
+.btn-google{display:flex;align-items:center;justify-content:center;gap:.6rem;width:100%;padding:.65rem 1rem;border:1.5px solid #dadce0;border-radius:8px;background:#fff;color:#3c4043;font-weight:500;font-size:.95rem;cursor:pointer;text-decoration:none;}
+.btn-google:hover{background:#f8f9fa;box-shadow:0 1px 2px rgba(0,0,0,.1);}
+.btn-google svg{width:18px;height:18px;}

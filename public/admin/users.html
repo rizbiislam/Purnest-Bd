@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Users – PureNest Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="logo" href="/admin">🌿 Admin</a>
+    <a href="/admin">📊 Dashboard</a>
+    <a href="/admin/products">📦 Products</a>
+    <a href="/admin/orders">📋 Orders</a>
+    <a href="/admin/vendors">🏪 Vendors</a>
+    <a href="/admin/users" class="active">👥 Users</a>
+    <div class="divider"></div>
+    <a href="#" id="logout-btn">🚪 Logout</a>
+  </aside>
+  <main class="main-content">
+    <h1 style="font-family:'Playfair Display',serif;margin-bottom:1.5rem;">Users</h1>
+    <div class="card"><div class="card-body">
+      <div style="margin-bottom:1rem;">
+        <input id="search" class="form-control" style="width:260px;" placeholder="Search by name or email…" oninput="filterTable(this.value)">
+      </div>
+      <div class="table-wrap">
+        <table style="width:100%">
+          <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Role</th><th>Vendor</th><th>Joined</th><th>Save</th></tr></thead>
+          <tbody id="user-table"><tr><td colspan="7" style="color:#999;padding:1.5rem;">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div></div>
+  </main>
+</div>
+<script>
+const ROLE_BADGE = { admin:'badge-danger', shop:'badge-warning', customer:'badge-success' };
+let ROLES = [], VENDORS = [], allUsers = [];
+
+function rowHtml(u) {
+  const roleOpts    = ROLES.map(r   => `<option value="${r.role_id}"${r.role_id===u.role_id?' selected':''}>${r.role_name}</option>`).join('');
+  const vendorOpts  = '<option value="">— None —</option>' + VENDORS.map(v => `<option value="${v.vendor_id}"${v.vendor_id===u.vendor_id?' selected':''}>${v.vendor_name}</option>`).join('');
+  return `
+    <tr data-id="${u.user_id}">
+      <td style="color:#888;font-size:.85rem;">${u.user_id}</td>
+      <td>${[u.first_name,u.last_name].filter(Boolean).join(' ')||'—'}</td>
+      <td>${u.email}${u.google_id ? ' <span class="badge badge-info" style="font-size:.7rem;">Google</span>' : ''}</td>
+      <td>
+        <span class="badge ${ROLE_BADGE[u.role_name]||'badge-info'}">${u.role_name||'—'}</span>
+        <select class="form-control role-sel" style="padding:.3rem;font-size:.8rem;width:auto;margin-top:.3rem;">${roleOpts}</select>
+      </td>
+      <td><select class="form-control vendor-sel" style="padding:.3rem;font-size:.8rem;width:auto;">${vendorOpts}</select></td>
+      <td>${new Date(u.created_at).toLocaleDateString()}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="saveUser(${u.user_id},this)">Save</button></td>
+    </tr>`;
+}
+
+function filterTable(q) {
+  const lc = q.toLowerCase();
+  const filtered = allUsers.filter(u => u.email.toLowerCase().includes(lc) || ([u.first_name,u.last_name].join(' ')).toLowerCase().includes(lc));
+  renderTable(filtered);
+}
+
+function renderTable(rows) {
+  document.getElementById('user-table').innerHTML = rows.length
+    ? rows.map(rowHtml).join('')
+    : '<tr><td colspan="7" style="color:#999;padding:1.5rem;text-align:center;">No users found.</td></tr>';
+}
+
+async function saveUser(userId, btn) {
+  const row      = btn.closest('tr');
+  const roleId   = row.querySelector('.role-sel').value;
+  const vendorId = row.querySelector('.vendor-sel').value;
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    await apiCall(`/api/admin/users/${userId}/role`,   { method:'PUT', body: JSON.stringify({ roleId: +roleId }) });
+    await apiCall(`/api/admin/users/${userId}/vendor`, { method:'PUT', body: JSON.stringify({ vendorId: vendorId ? +vendorId : null }) });
+    btn.textContent = '✓ Saved';
+    setTimeout(() => { btn.textContent = 'Save'; btn.disabled = false; }, 1500);
+    loadUsers();
+  } catch (err) {
+    alert(err.message || 'Failed to update user.');
+    btn.disabled = false; btn.textContent = 'Save';
+  }
+}
+
+async function loadUsers() {
+  try {
+    const rows = await apiCall('/api/admin/users');
+    allUsers = rows;
+    renderTable(rows);
+  } catch (err) {
+    document.getElementById('user-table').innerHTML = `<tr><td colspan="7" style="color:#c62828;padding:1.5rem;">${err.message||'Failed to load users.'}</td></tr>`;
+  }
+}
+
+async function init() {
+  try {
+    const { user } = await apiCall('/api/auth/me');
+    if (user.role !== 'admin') { location.href = '/login'; return; }
+  } catch { location.href = '/admin/login'; return; }
+
+  document.getElementById('logout-btn').addEventListener('click', async (e) => {
+    e.preventDefault(); await apiCall('/api/auth/logout'); location.href = '/admin/login';
+  });
+
+  try {
+    const [roles, vendors] = await Promise.all([apiCall('/api/admin/roles'), apiCall('/api/admin/vendors')]);
+    ROLES = roles; VENDORS = vendors;
+    loadUsers();
+  } catch (err) {
+    document.getElementById('user-table').innerHTML = `<tr><td colspan="7" style="color:#c62828;padding:1.5rem;">${err.message||'Failed to load.'}</td></tr>`;
+  }
+}
+init();
+</script>
+</body>
+</html>

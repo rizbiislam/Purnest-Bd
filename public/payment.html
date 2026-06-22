@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Payment – PureNest</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/auth.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-box">
+    <a class="auth-logo" href="/">🌿 PureNest</a>
+    <h2>Demo Payment</h2>
+    <p style="text-align:center;color:#666;margin-bottom:1.5rem;">This is a demo payment gateway. No real money is charged.</p>
+    <div id="msg"></div>
+    <p style="text-align:center;color:#555;margin-bottom:1.25rem;">Order ID: <strong id="order-id" style="font-family:monospace;"></strong></p>
+    <button class="btn btn-primary" style="width:100%;" onclick="confirmPayment()">✅ Confirm Demo Payment</button>
+    <a href="/checkout" class="btn btn-outline" style="width:100%;margin-top:.75rem;text-align:center;display:block;">← Back</a>
+  </div>
+</div>
+<script src="/js/api.js"></script>
+<script>
+const orderId = new URLSearchParams(location.search).get('orderId');
+document.getElementById('order-id').textContent = (orderId||'').slice(0,8).toUpperCase();
+
+async function confirmPayment() {
+  try {
+    await apiCall('/api/payment/demo-confirm', { method:'POST', body: JSON.stringify({ orderId }) });
+    location.href = `/order-success?orderId=${orderId}`;
+  } catch (err) {
+    document.getElementById('msg').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+  }
+}
+if (!orderId) location.href='/';
+</script>
+</body>
+</html>

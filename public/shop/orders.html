@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Orders – PureNest Vendor</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="logo" href="/shop">🛒 Vendor</a>
+    <a href="/shop">📊 Dashboard</a>
+    <a href="/shop/products">📦 Products</a>
+    <a href="/shop/orders" class="active">📋 Orders</a>
+    <div class="divider"></div>
+    <a href="#" id="logout-btn">🚪 Logout</a>
+  </aside>
+  <main class="main-content">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+      <h1 style="font-family:'Playfair Display',serif;">My Orders</h1>
+      <select id="status-filter" class="form-control" style="width:auto;padding:.4rem .75rem;" onchange="filterOrders()">
+        <option value="">All Statuses</option>
+        <option>pending</option><option>processing</option>
+        <option>shipped</option><option>delivered</option><option>cancelled</option>
+      </select>
+    </div>
+    <div class="card"><div class="card-body">
+      <div class="table-wrap">
+        <table style="width:100%">
+          <thead><tr><th>Invoice</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th><th>Date</th><th>Update</th></tr></thead>
+          <tbody id="order-table"><tr><td colspan="7" style="color:#999;padding:1.5rem;">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div></div>
+  </main>
+</div>
+<script>
+const BADGE = {pending:'badge-warning',processing:'badge-info',shipped:'badge-info',delivered:'badge-success',cancelled:'badge-danger'};
+let allOrders = [];
+
+function filterOrders() {
+  const s = document.getElementById('status-filter').value;
+  renderTable(s ? allOrders.filter(o => o.status === s) : allOrders);
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById('order-table');
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" style="color:#999;padding:1.5rem;text-align:center;">No orders found.</td></tr>'; return; }
+  tbody.innerHTML = rows.map(o => `
+    <tr>
+      <td style="font-family:monospace;font-size:.85rem;">${o.invoice_no||o.order_id.slice(0,8).toUpperCase()}</td>
+      <td>${o.email||'—'}<br><span style="font-size:.8rem;color:#666;">${o.shipping_address||''}</span></td>
+      <td>৳${parseFloat(o.total_amount).toFixed(2)}</td>
+      <td style="text-transform:capitalize;">${o.payment_method||'—'}</td>
+      <td><span class="badge ${BADGE[o.status]||'badge-info'}">${o.status}</span></td>
+      <td>${new Date(o.created_at).toLocaleDateString()}</td>
+      <td>
+        <select class="form-control" style="padding:.3rem;font-size:.8rem;width:auto;" onchange="updateStatus('${o.order_id}',this)">
+          ${['pending','processing','shipped','delivered','cancelled'].map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}
+        </select>
+      </td>
+    </tr>`).join('');
+}
+
+async function updateStatus(id, sel) {
+  const status = sel.value;
+  try {
+    await apiCall('/api/shop/orders/'+id+'/status', { method:'PUT', body: JSON.stringify({ status }) });
+    const row = sel.closest('tr');
+    row.querySelector('.badge').className = `badge ${BADGE[status]||'badge-info'}`;
+    row.querySelector('.badge').textContent = status;
+    allOrders = allOrders.map(o => o.order_id===id ? {...o, status} : o);
+  } catch (err) { alert(err.message||'Failed to update status.'); sel.value = sel.dataset.prev||sel.value; }
+  sel.dataset.prev = status;
+}
+
+async function init() {
+  try {
+    const { user } = await apiCall('/api/auth/me');
+    if (!['shop','admin'].includes(user.role)) { location.href = '/login'; return; }
+  } catch { location.href = '/shop/login'; return; }
+
+  document.getElementById('logout-btn').addEventListener('click', async (e) => {
+    e.preventDefault(); await apiCall('/api/auth/logout'); location.href = '/shop/login';
+  });
+
+  try {
+    allOrders = await apiCall('/api/shop/orders');
+    // shop/orders returns array; but if it returns object with .data unwrap it
+    if (!Array.isArray(allOrders)) allOrders = allOrders.data || [];
+    renderTable(allOrders);
+  } catch (err) {
+    document.getElementById('order-table').innerHTML = `<tr><td colspan="7" style="color:#c62828;padding:1.5rem;">${err.message||'Failed to load orders.'}</td></tr>`;
+  }
+}
+init();
+</script>
+</body>
+</html>

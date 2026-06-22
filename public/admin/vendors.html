@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Vendors – PureNest Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="logo" href="/admin">🌿 Admin</a>
+    <a href="/admin">📊 Dashboard</a>
+    <a href="/admin/products">📦 Products</a>
+    <a href="/admin/orders">📋 Orders</a>
+    <a href="/admin/vendors" class="active">🏪 Vendors</a>
+    <a href="/admin/users">👥 Users</a>
+    <div class="divider"></div>
+    <a href="#" id="logout-btn">🚪 Logout</a>
+  </aside>
+  <main class="main-content">
+    <h1 style="font-family:'Playfair Display',serif;margin-bottom:1.5rem;">Vendors</h1>
+
+    <div class="card" style="margin-bottom:1.5rem;"><div class="card-body">
+      <h3 style="margin-bottom:1rem;">Add Vendor</h3>
+      <div id="add-msg"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Vendor Name *</label><input id="v-name" class="form-control" placeholder="e.g. Northside Organics"></div>
+        <div class="form-group"><label>Contact Email</label><input id="v-email" type="email" class="form-control" placeholder="vendor@example.com"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Phone</label><input id="v-phone" class="form-control" placeholder="+880…"></div>
+        <div class="form-group"><label>Address</label><input id="v-address" class="form-control"></div>
+      </div>
+      <div class="form-group" style="margin-top:.5rem;">
+        <label><input type="checkbox" id="v-create-login" onchange="document.getElementById('login-fields').hidden=!this.checked"> Also create a shop login for this vendor</label>
+      </div>
+      <div id="login-fields" hidden style="margin-top:.5rem;">
+        <div class="form-row">
+          <div class="form-group"><label>Login Email *</label><input id="v-login-email" type="email" class="form-control" placeholder="Used to sign in at /shop/login"></div>
+          <div class="form-group"><label>Temporary Password *</label><input id="v-login-password" type="password" class="form-control" placeholder="min 6 characters"></div>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="add-btn" onclick="addVendor()">Add Vendor</button>
+    </div></div>
+
+    <div class="card"><div class="card-body">
+      <div class="table-wrap">
+        <table style="width:100%">
+          <thead><tr><th>ID</th><th>Vendor Name</th><th>Email</th><th>Phone</th><th>Address</th><th>Created</th></tr></thead>
+          <tbody id="vendor-table"><tr><td colspan="6" style="color:#999;padding:1.5rem;">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div></div>
+  </main>
+</div>
+<script>
+function addMsg(t, type='error') { document.getElementById('add-msg').innerHTML = `<div class="alert alert-${type}">${t}</div>`; }
+
+async function addVendor() {
+  const vendor_name   = document.getElementById('v-name').value.trim();
+  const contact_email = document.getElementById('v-email').value.trim();
+  const contact_phone = document.getElementById('v-phone').value.trim();
+  const address       = document.getElementById('v-address').value.trim();
+  const createLogin   = document.getElementById('v-create-login').checked;
+  const loginEmail    = document.getElementById('v-login-email').value.trim();
+  const loginPassword = document.getElementById('v-login-password').value;
+  if (!vendor_name) return addMsg('Vendor name is required.');
+  if (createLogin && !loginEmail) return addMsg('Login email is required to create a shop account.');
+  if (createLogin && loginPassword.length < 6) return addMsg('Password must be at least 6 characters.');
+  const btn = document.getElementById('add-btn');
+  btn.disabled = true; btn.textContent = 'Adding…';
+  try {
+    const result = await apiCall('/api/admin/vendors', { method:'POST', body: JSON.stringify({
+      vendor_name, contact_email, contact_phone, address,
+      loginEmail: createLogin ? loginEmail : undefined,
+      loginPassword: createLogin ? loginPassword : undefined
+    })});
+    const msg = result.shopUser
+      ? `Vendor created. Shop login email: <strong>${result.shopUser.email}</strong>`
+      : 'Vendor created successfully.';
+    addMsg(msg, 'success');
+    ['v-name','v-email','v-phone','v-address','v-login-email','v-login-password'].forEach(id => document.getElementById(id).value='');
+    document.getElementById('v-create-login').checked = false;
+    document.getElementById('login-fields').hidden = true;
+    loadVendors();
+  } catch (err) { addMsg(err.message || 'Failed to add vendor.'); }
+  finally { btn.disabled = false; btn.textContent = 'Add Vendor'; }
+}
+
+async function loadVendors() {
+  const tbody = document.getElementById('vendor-table');
+  try {
+    const rows = await apiCall('/api/admin/vendors');
+    if (!rows.length) { tbody.innerHTML = '<tr><td colspan="6" style="color:#999;padding:1.5rem;text-align:center;">No vendors yet.</td></tr>'; return; }
+    tbody.innerHTML = rows.map(v => `
+      <tr>
+        <td>${v.vendor_id}</td>
+        <td><strong>${v.vendor_name}</strong></td>
+        <td>${v.contact_email||'—'}</td>
+        <td>${v.contact_phone||'—'}</td>
+        <td>${v.address||'—'}</td>
+        <td>${new Date(v.created_at).toLocaleDateString()}</td>
+      </tr>`).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" style="color:#c62828;padding:1.5rem;">${err.message||'Failed to load vendors.'}</td></tr>`;
+  }
+}
+
+async function init() {
+  try {
+    const { user } = await apiCall('/api/auth/me');
+    if (user.role !== 'admin') { location.href = '/login'; return; }
+  } catch { location.href = '/admin/login'; return; }
+  document.getElementById('logout-btn').addEventListener('click', async (e) => {
+    e.preventDefault(); await apiCall('/api/auth/logout'); location.href = '/admin/login';
+  });
+  loadVendors();
+}
+init();
+</script>
+</body>
+</html>

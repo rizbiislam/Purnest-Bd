@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Products – PureNest Vendor</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="logo" href="/shop">🛒 Vendor</a>
+    <a href="/shop">📊 Dashboard</a>
+    <a href="/shop/products" class="active">📦 Products</a>
+    <a href="/shop/orders">📋 Orders</a>
+    <div class="divider"></div>
+    <a href="#" id="logout-btn">🚪 Logout</a>
+  </aside>
+  <main class="main-content">
+    <h1 style="font-family:'Playfair Display',serif;margin-bottom:1.5rem;">My Products</h1>
+
+    <div class="card" style="margin-bottom:1.5rem;"><div class="card-body">
+      <h3 style="margin-bottom:1rem;">Add Product</h3>
+      <div id="add-msg"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Product Name *</label><input id="p-name" class="form-control" placeholder="e.g. Organic Almonds"></div>
+        <div class="form-group"><label>Category</label><select id="p-category" class="form-control"><option value="">Loading…</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Price (৳) *</label><input id="p-price" type="number" step="0.01" min="0.01" class="form-control" placeholder="12.99"></div>
+        <div class="form-group"><label>Stock Quantity *</label><input id="p-stock" type="number" min="0" class="form-control" placeholder="100"></div>
+      </div>
+      <div class="form-group"><label>Description</label><textarea id="p-desc" class="form-control" rows="2" placeholder="Short description of the product"></textarea></div>
+      <button class="btn btn-primary" id="add-btn" onclick="addProduct()">Add Product</button>
+    </div></div>
+
+    <div class="card"><div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <strong id="prod-count">My Products</strong>
+        <input class="form-control" style="width:220px;" placeholder="Search…" oninput="filterProducts(this.value)">
+      </div>
+      <div class="table-wrap">
+        <table style="width:100%">
+          <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead>
+          <tbody id="product-table"><tr><td colspan="5" style="color:#999;padding:1.5rem;">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div></div>
+  </main>
+</div>
+<script>
+let allProducts = [];
+function addMsg(t, type='error') { document.getElementById('add-msg').innerHTML = `<div class="alert alert-${type}">${t}</div>`; }
+const STOCK_BADGE = q => q<=0 ? '<span class="badge badge-danger">Out</span>' : q<10 ? `<span class="badge badge-warning">${q}</span>` : `<span class="badge badge-success">${q}</span>`;
+
+function renderTable(rows) {
+  const tbody = document.getElementById('product-table');
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:#999;padding:1.5rem;text-align:center;">No products yet.</td></tr>'; return; }
+  tbody.innerHTML = rows.map(p => `
+    <tr>
+      <td><strong>${p.product_name}</strong><div style="font-size:.8rem;color:#666;">${(p.description||'').slice(0,50)}</div></td>
+      <td>${p.category_name||'—'}</td>
+      <td>৳${parseFloat(p.price).toFixed(2)}</td>
+      <td>${STOCK_BADGE(p.stock_quantity)}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="delProduct('${p.product_id}',this)">Delete</button></td>
+    </tr>`).join('');
+}
+
+function filterProducts(q) {
+  const lc = q.toLowerCase();
+  renderTable(allProducts.filter(p => p.product_name.toLowerCase().includes(lc)));
+}
+
+async function addProduct() {
+  const productName   = document.getElementById('p-name').value.trim();
+  const categoryId    = document.getElementById('p-category').value;
+  const price         = document.getElementById('p-price').value;
+  const stockQuantity = document.getElementById('p-stock').value;
+  const description   = document.getElementById('p-desc').value.trim();
+  if (!productName) return addMsg('Product name is required.');
+  if (!price || +price <= 0) return addMsg('A valid price is required.');
+  if (stockQuantity === '') return addMsg('Stock quantity is required.');
+  const btn = document.getElementById('add-btn');
+  btn.disabled = true; btn.textContent = 'Adding…';
+  try {
+    await apiCall('/api/shop/products', { method:'POST', body: JSON.stringify({
+      productName, price: +price, stockQuantity: +stockQuantity, description,
+      categoryId: categoryId ? +categoryId : undefined
+    })});
+    addMsg('Product added successfully.', 'success');
+    ['p-name','p-price','p-stock','p-desc'].forEach(id => document.getElementById(id).value='');
+    loadProducts();
+  } catch (err) { addMsg(err.message||'Failed to add product.'); }
+  finally { btn.disabled = false; btn.textContent = 'Add Product'; }
+}
+
+async function loadProducts() {
+  try {
+    const resp = await apiCall('/api/shop/products');
+    allProducts = resp.data || (Array.isArray(resp) ? resp : []);
+    document.getElementById('prod-count').textContent = `My Products (${allProducts.length})`;
+    renderTable(allProducts);
+  } catch (err) {
+    document.getElementById('product-table').innerHTML = `<tr><td colspan="5" style="color:#c62828;padding:1.5rem;">${err.message||'Failed to load products.'}</td></tr>`;
+  }
+}
+
+async function delProduct(id, btn) {
+  if (!confirm('Delete this product?')) return;
+  btn.disabled = true;
+  try {
+    await apiCall('/api/shop/products/'+id, { method:'DELETE' });
+    allProducts = allProducts.filter(p => p.product_id !== id);
+    document.getElementById('prod-count').textContent = `My Products (${allProducts.length})`;
+    btn.closest('tr').remove();
+  } catch (err) { alert(err.message); btn.disabled = false; }
+}
+
+async function init() {
+  try {
+    const { user } = await apiCall('/api/auth/me');
+    if (!['shop','admin'].includes(user.role)) { location.href = '/login'; return; }
+  } catch { location.href = '/shop/login'; return; }
+
+  document.getElementById('logout-btn').addEventListener('click', async (e) => {
+    e.preventDefault(); await apiCall('/api/auth/logout'); location.href = '/shop/login';
+  });
+
+  try {
+    const cats = await apiCall('/api/shop/categories');
+    document.getElementById('p-category').innerHTML = '<option value="">— Select Category —</option>' +
+      cats.map(c => `<option value="${c.category_id}">${c.category_name}</option>`).join('');
+  } catch {}
+
+  loadProducts();
+}
+init();
+</script>
+</body>
+</html>

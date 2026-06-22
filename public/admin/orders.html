@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Orders – PureNest Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="logo" href="/admin">🌿 Admin</a>
+    <a href="/admin">📊 Dashboard</a>
+    <a href="/admin/products">📦 Products</a>
+    <a href="/admin/orders" class="active">📋 Orders</a>
+    <a href="/admin/vendors">🏪 Vendors</a>
+    <a href="/admin/users">👥 Users</a>
+    <div class="divider"></div>
+    <a href="#" id="logout-btn">🚪 Logout</a>
+  </aside>
+  <main class="main-content">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+      <h1 style="font-family:'Playfair Display',serif;">Orders</h1>
+      <div style="display:flex;gap:.75rem;align-items:center;">
+        <select id="status-filter" class="form-control" style="width:auto;padding:.4rem .75rem;">
+          <option value="">All Statuses</option>
+          <option>pending</option><option>processing</option><option>shipped</option>
+          <option>delivered</option><option>cancelled</option>
+        </select>
+      </div>
+    </div>
+    <div class="card"><div class="card-body">
+      <div class="table-wrap">
+        <table style="width:100%">
+          <thead><tr>
+            <th>Invoice</th><th>Customer</th><th>Total</th><th>Payment</th>
+            <th>Status</th><th>Date</th><th>Update Status</th>
+          </tr></thead>
+          <tbody id="order-table"><tr><td colspan="7" style="color:#999;padding:1.5rem;">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <div id="pagination" style="margin-top:1rem;display:flex;gap:.5rem;"></div>
+    </div></div>
+  </main>
+</div>
+<script>
+const BADGE = {pending:'badge-warning',processing:'badge-info',shipped:'badge-info',delivered:'badge-success',cancelled:'badge-danger'};
+let currentPage = 1;
+
+async function init() {
+  try {
+    const { user } = await apiCall('/api/auth/me');
+    if (user.role !== 'admin') { location.href = '/login'; return; }
+  } catch { location.href = '/admin/login'; return; }
+
+  document.getElementById('logout-btn').addEventListener('click', async (e) => {
+    e.preventDefault(); await apiCall('/api/auth/logout'); location.href = '/admin/login';
+  });
+  document.getElementById('status-filter').addEventListener('change', () => { currentPage = 1; loadOrders(); });
+  loadOrders();
+}
+
+async function loadOrders() {
+  const status = document.getElementById('status-filter').value;
+  const params = new URLSearchParams({ page: currentPage, limit: 20 });
+  if (status) params.append('status', status);
+  const tbody = document.getElementById('order-table');
+  tbody.innerHTML = '<tr><td colspan="7" style="color:#999;padding:1.5rem;">Loading…</td></tr>';
+  try {
+    const { data, pagination } = await apiCall('/api/admin/orders?' + params);
+    if (!data.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="color:#999;padding:1.5rem;text-align:center;">No orders found.</td></tr>';
+      document.getElementById('pagination').innerHTML = '';
+      return;
+    }
+    tbody.innerHTML = data.map(o => `
+      <tr>
+        <td style="font-family:monospace;font-size:.85rem;">${o.invoice_no || o.order_id.slice(0,8).toUpperCase()}</td>
+        <td>${o.email}<br><span style="font-size:.8rem;color:#666;">${[o.first_name,o.last_name].filter(Boolean).join(' ')}</span></td>
+        <td>৳${parseFloat(o.total_amount).toFixed(2)}</td>
+        <td style="text-transform:capitalize;">${o.payment_method||'—'}</td>
+        <td><span class="badge ${BADGE[o.status]||'badge-info'}">${o.status}</span></td>
+        <td>${new Date(o.created_at).toLocaleDateString()}</td>
+        <td>
+          <select class="form-control" style="padding:.3rem;font-size:.8rem;width:auto;" onchange="updateStatus('${o.order_id}',this)">
+            ${['pending','processing','shipped','delivered','cancelled'].map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}
+          </select>
+        </td>
+      </tr>`).join('');
+    // Pagination
+    const pages = pagination.pages;
+    document.getElementById('pagination').innerHTML = pages <= 1 ? '' : Array.from({length:pages},(_,i)=>i+1).map(p =>
+      `<button class="btn btn-sm ${p===currentPage?'btn-primary':'btn-outline'}" onclick="goPage(${p})">${p}</button>`
+    ).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="7" style="color:#c62828;padding:1.5rem;">${err.message||'Failed to load orders.'}</td></tr>`;
+  }
+}
+
+function goPage(p) { currentPage = p; loadOrders(); }
+
+async function updateStatus(id, sel) {
+  const status = sel.value;
+  try {
+    await apiCall('/api/admin/orders/'+id+'/status', { method:'PUT', body: JSON.stringify({ status }) });
+    // Update the badge in the same row without full reload
+    const row = sel.closest('tr');
+    row.querySelector('.badge').className = `badge ${BADGE[status]||'badge-info'}`;
+    row.querySelector('.badge').textContent = status;
+  } catch (err) { alert(err.message || 'Failed to update status.'); loadOrders(); }
+}
+init();
+</script>
+</body>
+</html>

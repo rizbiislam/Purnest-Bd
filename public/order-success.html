@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Order Placed – PureNest</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar"><div class="container"><a class="logo" href="/">🌿 PureNest</a></div></nav>
+<div class="container" style="text-align:center;padding:5rem 1rem;">
+  <div style="font-size:5rem;margin-bottom:1rem;">🎉</div>
+  <h1 style="font-family:'Playfair Display',serif;margin-bottom:.75rem;">Order Placed!</h1>
+  <p style="color:#555;font-size:1.1rem;margin-bottom:.5rem;">Thank you for shopping with PureNest.</p>
+  <p style="color:#555;margin-bottom:.5rem;">Order ID: <strong id="order-id" style="font-family:monospace;"></strong></p>
+  <p style="color:#555;margin-bottom:2rem;">Total: <strong id="order-total" style="color:var(--primary);"></strong></p>
+  <a href="/products" class="btn btn-primary">Continue Shopping</a>
+</div>
+<script>
+  const p = new URLSearchParams(location.search);
+  document.getElementById('order-id').textContent    = (p.get('orderId')||'').slice(0,8).toUpperCase();
+  document.getElementById('order-total').textContent = '$'+(parseFloat(p.get('total'))||0).toFixed(2);
+</script>
+</body>
+</html>

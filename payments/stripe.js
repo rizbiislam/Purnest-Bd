@@ -1,0 +1,1 @@
+exports.process = async (order) => ({ success: true, transactionId: 'stripe_' + Date.now() });

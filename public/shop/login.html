@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Vendor Login – PureNest</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/auth.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-box">
+    <div class="auth-logo">🛒 Vendor Portal</div>
+    <h2>Vendor Login</h2>
+    <div id="msg"></div>
+    <div class="form-group"><label>Email</label><input type="email" id="email" class="form-control"></div>
+    <div class="form-group"><label>Password</label><input type="password" id="password" class="form-control"></div>
+    <button class="btn btn-primary" style="width:100%" onclick="login()">Sign In</button>
+  </div>
+</div>
+<script src="/js/api.js"></script>
+<script>
+async function login() {
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+  try {
+    const { user } = await apiCall('/api/auth/login', { method:'POST', body: JSON.stringify({ email, password }) });
+    if (!['shop','admin'].includes(user.role)) { document.getElementById('msg').innerHTML='<div class="alert alert-error">Not a vendor account.</div>'; return; }
+    location.href = '/shop';
+  } catch (err) { document.getElementById('msg').innerHTML=`<div class="alert alert-error">${err.message}</div>`; }
+}
+document.addEventListener('keydown', e => { if(e.key==='Enter') login(); });
+</script>
+</body>
+</html>

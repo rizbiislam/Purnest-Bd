@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>PureNest – Organic Dry Fruits & Spices</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar">
+  <div class="container">
+    <a class="logo" href="/">🌿 PureNest</a>
+    <div class="nav-links">
+      <a href="/products">Shop</a>
+      <a href="/cart">🛒 Cart <span class="cart-badge" id="cart-count">0</span></a>
+      <a href="/orders" id="orders-link" hidden>My Orders</a>
+      <a href="/login" id="auth-link">Login</a>
+      <a href="#" id="logout-link" hidden>Logout</a>
+    </div>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="container">
+    <h1>Pure, Organic & Delivered Fresh</h1>
+    <p>Handpicked dry fruits, seeds, and spices straight to your door.</p>
+    <a href="/products" class="btn btn-primary">Explore Products</a>
+  </div>
+</section>
+
+<section class="pad">
+  <div class="container">
+    <h2 style="font-family:'Playfair Display',serif;margin-bottom:1.5rem;">Bestsellers</h2>
+    <div class="product-grid" id="product-grid">
+      <p style="color:#999">Loading products…</p>
+    </div>
+    <div style="text-align:center;margin-top:2rem;">
+      <a href="/products" class="btn btn-outline">View All Products</a>
+    </div>
+  </div>
+</section>
+
+<footer><div class="container"><p>&copy; 2025 PureNest. All rights reserved.</p></div></footer>
+
+<script src="/js/api.js"></script>
+<script>
+const EMOJI = { 'Dry Fruits':'🥜', 'Seeds':'🌱', 'Spices':'🌶️' };
+
+document.getElementById('logout-link').addEventListener('click', async (e) => {
+  e.preventDefault();
+  await apiCall('/api/auth/logout');
+  location.href = '/';
+});
+
+async function init() {
+  // Auth state
+  try {
+    const { user } = await apiCall('/api/auth/me');
+    document.getElementById('auth-link').textContent = user.firstName || user.email.split('@')[0];
+    document.getElementById('auth-link').href = user.role === 'admin' ? '/admin' : user.role === 'shop' ? '/shop' : '/account';
+    document.getElementById('orders-link').hidden = false;
+    document.getElementById('logout-link').hidden = false;
+  } catch {}
+
+  // Cart count
+  try {
+    const { count } = await apiCall('/api/cart');
+    document.getElementById('cart-count').textContent = count || 0;
+  } catch {}
+
+  // Bestsellers
+  try {
+    const { data } = await apiCall('/api/products?limit=6');
+    const grid = document.getElementById('product-grid');
+    if (!data.length) { grid.innerHTML = '<p>No products found.</p>'; return; }
+    grid.innerHTML = data.map(p => `
+      <div class="product-card">
+        <div class="product-img">${EMOJI[p.category_name] || '📦'}</div>
+        <div class="product-info">
+          <div class="category-tag">${p.category_name || ''}</div>
+          <h3>${p.product_name}</h3>
+          <p style="font-size:.85rem;color:#666;margin:.3rem 0 .6rem;">${(p.description||'').slice(0,60)}…</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="price">$${parseFloat(p.price).toFixed(2)}</span>
+            <button class="btn btn-primary btn-sm" onclick="addToCart('${p.product_id}', this)">Add to Cart</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    document.getElementById('product-grid').innerHTML = '<p>Could not load products.</p>';
+  }
+}
+
+async function addToCart(productId, btn) {
+  try {
+    btn.disabled = true; btn.textContent = '…';
+    await apiCall('/api/cart/add', { method:'POST', body: JSON.stringify({ productId, quantity:1 }) });
+    btn.textContent = 'Added ✓'; btn.style.background = '#388e3c';
+    const { count } = await apiCall('/api/cart');
+    document.getElementById('cart-count').textContent = count;
+    setTimeout(() => { btn.disabled=false; btn.textContent='Add to Cart'; btn.style.background=''; }, 2000);
+  } catch { btn.disabled=false; btn.textContent='Add to Cart'; }
+}
+
+init();
+</script>
+</body>
+</html>

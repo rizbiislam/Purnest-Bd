@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Payment Failed – PureNest</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar"><div class="container"><a class="logo" href="/">🌿 PureNest</a></div></nav>
+<div class="container" style="text-align:center;padding:5rem 1rem;">
+  <div style="font-size:5rem;margin-bottom:1rem;">⚠️</div>
+  <h1 style="font-family:'Playfair Display',serif;margin-bottom:.75rem;">Payment Didn't Go Through</h1>
+  <p style="color:#555;font-size:1.1rem;margin-bottom:.5rem;">Your order wasn't charged. No money has left your account.</p>
+  <p id="order-line" style="color:#555;margin-bottom:2rem;" hidden>Order ID: <strong id="order-id" style="font-family:monospace;"></strong></p>
+  <div style="display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap;">
+    <a href="/checkout" class="btn btn-primary">Try Again</a>
+    <a href="/cart" class="btn btn-outline">Back to Cart</a>
+  </div>
+  <p style="color:#888;margin-top:2rem;font-size:.9rem;">If you were charged and see this page, contact support with your Order ID above so we can verify the transaction manually.</p>
+</div>
+<script>
+  const p = new URLSearchParams(location.search);
+  const orderId = p.get('orderId');
+  if (orderId) {
+    document.getElementById('order-line').removeAttribute('hidden');
+    document.getElementById('order-id').textContent = orderId.slice(0, 8).toUpperCase();
+  }
+</script>
+</body>
+</html>

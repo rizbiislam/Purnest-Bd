@@ -1,0 +1,1 @@
+exports.process = (order) => ({ success: true, transactionId: 'demo_' + Date.now() });

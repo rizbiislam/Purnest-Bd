@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Dashboard – PureNest Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <script src="/js/api.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="logo" href="/admin">🌿 Admin</a>
+    <a href="/admin" class="active">📊 Dashboard</a>
+    <a href="/admin/products">📦 Products</a>
+    <a href="/admin/orders">📋 Orders</a>
+    <a href="/admin/vendors">🏪 Vendors</a>
+    <a href="/admin/users">👥 Users</a>
+    <div class="divider"></div>
+    <a href="#" id="logout-btn">🚪 Logout</a>
+  </aside>
+  <main class="main-content">
+    <h1 style="font-family:'Playfair Display',serif;margin-bottom:1.5rem;">Dashboard</h1>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Active Orders</div><div class="stat-value" id="s-orders">—</div></div>
+      <div class="stat-card"><div class="stat-label">Pending Orders</div><div class="stat-value" id="s-pending" style="color:#e67e22;">—</div></div>
+      <div class="stat-card"><div class="stat-label">Confirmed Revenue</div><div class="stat-value" id="s-rev">—</div></div>
+      <div class="stat-card"><div class="stat-label">Low Stock Items</div><div class="stat-value" id="s-low">—</div></div>
+      <div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-value" id="s-users">—</div></div>
+    </div>
+    <div style="margin-top:2rem;" class="card"><div class="card-body">
+      <h3 style="margin-bottom:1rem;">Recent Orders</h3>
+      <div class="table-wrap">
+        <table style="width:100%"><thead><tr><th>Invoice</th><th>Customer</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
+        <tbody id="recent-orders"><tr><td colspan="5" style="color:#999">Loading…</td></tr></tbody></table>
+      </div>
+    </div></div>
+  </main>
+</div>
+<script>
+const BADGE = {pending:'badge-warning',processing:'badge-info',shipped:'badge-info',delivered:'badge-success',cancelled:'badge-danger'};
+
+async function init() {
+  try {
+    const { user } = await apiCall('/api/auth/me');
+    if (user.role !== 'admin') { location.href = '/login'; return; }
+  } catch { location.href = '/admin/login'; return; }
+
+  document.getElementById('logout-btn').addEventListener('click', async (e) => {
+    e.preventDefault();
+    await apiCall('/api/auth/logout');
+    location.href = '/admin/login';
+  });
+
+  // Stats
+  try {
+    const d = await apiCall('/api/admin/stats');
+    document.getElementById('s-orders').textContent  = d.orders;
+    document.getElementById('s-pending').textContent = d.pending;
+    document.getElementById('s-rev').textContent     = '৳' + parseFloat(d.revenue||0).toLocaleString();
+    document.getElementById('s-low').textContent     = d.lowStock;
+    document.getElementById('s-users').textContent   = d.users;
+  } catch {}
+
+  // Recent orders (last 10)
+  try {
+    const { data } = await apiCall('/api/admin/orders?limit=10');
+    const tbody = document.getElementById('recent-orders');
+    if (!data.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:#999">No orders yet.</td></tr>'; return; }
+    tbody.innerHTML = data.map(o => `
+      <tr>
+        <td style="font-family:monospace">${o.invoice_no || o.order_id.slice(0,8).toUpperCase()}</td>
+        <td>${o.email}</td>
+        <td>৳${parseFloat(o.total_amount).toFixed(2)}</td>
+        <td><span class="badge ${BADGE[o.status]||'badge-info'}">${o.status}</span></td>
+        <td>${new Date(o.created_at).toLocaleDateString()}</td>
+      </tr>`).join('');
+  } catch {}
+}
+init();
+</script>
+</body>
+</html>

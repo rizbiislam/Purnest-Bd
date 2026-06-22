@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Shop – PureNest</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    .shop-layout{display:grid;grid-template-columns:220px 1fr;gap:2rem;padding:2rem 0;}
+    .filters{background:#fff;border-radius:var(--radius);padding:1.25rem;box-shadow:var(--shadow);height:fit-content;}
+    .filters h3{margin-bottom:1rem;font-size:.95rem;text-transform:uppercase;letter-spacing:.05em;color:#666;}
+    .filter-btn{display:block;width:100%;text-align:left;padding:.5rem .75rem;border:none;background:transparent;cursor:pointer;border-radius:6px;font-size:.9rem;}
+    .filter-btn:hover,.filter-btn.active{background:#e8f5e9;color:#2e7d32;font-weight:600;}
+    #search-box{width:100%;padding:.7rem 1rem;border:1.5px solid #e0e0e0;border-radius:50px;font-size:.95rem;margin-bottom:1.5rem;}
+    #search-box:focus{outline:none;border-color:#2e7d32;}
+    @media(max-width:700px){.shop-layout{grid-template-columns:1fr;}.filters{display:flex;gap:.5rem;flex-wrap:wrap;padding:.75rem;}}
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="container">
+    <a class="logo" href="/">🌿 PureNest</a>
+    <div class="nav-links">
+      <a href="/products" style="color:var(--primary);font-weight:600">Shop</a>
+      <a href="/cart">🛒 <span id="cart-count">0</span></a>
+      <a href="/orders" id="orders-link" hidden>My Orders</a>
+      <a href="/login" id="auth-link">Login</a>
+      <a href="#" id="logout-link" hidden>Logout</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="shop-layout">
+    <aside class="filters">
+      <h3>Categories</h3>
+      <button class="filter-btn active" onclick="filter('',this)">All Products</button>
+      <button class="filter-btn" onclick="filter('Dry Fruits',this)">🥜 Dry Fruits</button>
+      <button class="filter-btn" onclick="filter('Seeds',this)">🌱 Seeds</button>
+      <button class="filter-btn" onclick="filter('Spices',this)">🌶️ Spices</button>
+      <div style="margin-top:1.25rem;border-top:1px solid #eee;padding-top:1rem;">
+        <h3>In Stock</h3>
+        <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;font-size:.9rem;">
+          <input type="checkbox" id="inStock" onchange="loadProducts()"> In stock only
+        </label>
+      </div>
+    </aside>
+    <main>
+      <input type="text" id="search-box" placeholder="Search products…" oninput="debounceSearch()">
+      <div id="product-grid" class="product-grid"></div>
+      <div id="pagination" style="text-align:center;margin-top:2rem;"></div>
+    </main>
+  </div>
+</div>
+
+<footer><div class="container"><p>&copy; 2025 PureNest</p></div></footer>
+<script src="/js/api.js"></script>
+<script>
+let currentCategory='', currentPage=1, searchTimeout;
+const EMOJI = { 'Dry Fruits':'🥜', 'Seeds':'🌱', 'Spices':'🌶️' };
+
+function filter(cat, btn) {
+  currentCategory = cat; currentPage = 1;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadProducts();
+}
+
+function debounceSearch() {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => { currentPage = 1; loadProducts(); }, 350);
+}
+
+async function loadProducts() {
+  const search   = document.getElementById('search-box').value.trim();
+  const inStock  = document.getElementById('inStock').checked;
+  const params   = new URLSearchParams({ page: currentPage, limit: 12 });
+  if (currentCategory) params.set('category', currentCategory);
+  if (search)           params.set('search', search);
+  if (inStock)          params.set('inStock', 'true');
+
+  const grid = document.getElementById('product-grid');
+  grid.innerHTML = '<p style="color:#999">Loading…</p>';
+  try {
+    const { data, pagination } = await apiCall(`/api/products?${params}`);
+    if (!data.length) { grid.innerHTML = '<p style="color:#999">No products found.</p>'; document.getElementById('pagination').innerHTML=''; return; }
+    grid.innerHTML = data.map(p => `
+      <div class="product-card">
+        <div class="product-img">${EMOJI[p.category_name] || '📦'}</div>
+        <div class="product-info">
+          <div class="category-tag">${p.category_name || ''}</div>
+          <h3>${p.product_name}</h3>
+          <p style="font-size:.85rem;color:#666;margin:.3rem 0 .6rem;">${(p.description||'').slice(0,70)}…</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
+            <span class="price">$${parseFloat(p.price).toFixed(2)}</span>
+            ${p.stock_quantity > 0
+              ? `<button class="btn btn-primary btn-sm" onclick="addToCart('${p.product_id}',this)">Add to Cart</button>`
+              : `<span class="badge badge-danger">Out of Stock</span>`}
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    // Pagination
+    const pag = document.getElementById('pagination');
+    if (pagination.pages > 1) {
+      pag.innerHTML = Array.from({ length: pagination.pages }, (_, i) => i+1)
+        .map(n => `<button class="btn btn-sm ${n===currentPage?'btn-primary':'btn-outline'}" style="margin:.25rem" onclick="goPage(${n})">${n}</button>`)
+        .join('');
+    } else { pag.innerHTML=''; }
+  } catch { grid.innerHTML = '<p>Could not load products.</p>'; }
+}
+
+function goPage(n) { currentPage = n; loadProducts(); window.scrollTo(0,0); }
+
+async function addToCart(productId, btn) {
+  try {
+    btn.disabled=true; btn.textContent='…';
+    await apiCall('/api/cart/add', { method:'POST', body: JSON.stringify({ productId, quantity:1 }) });
+    btn.textContent='Added ✓'; btn.style.background='#388e3c';
+    const { count } = await apiCall('/api/cart');
+    document.getElementById('cart-count').textContent = count;
+    setTimeout(() => { btn.disabled=false; btn.textContent='Add to Cart'; btn.style.background=''; }, 2000);
+  } catch { btn.disabled=false; btn.textContent='Add to Cart'; }
+}
+
+// Auth state
+apiCall('/api/auth/me').then(({ user }) => {
+  const link = document.getElementById('auth-link');
+  link.textContent = user.firstName || user.email.split('@')[0];
+  link.href = user.role === 'admin' ? '/admin' : user.role === 'shop' ? '/shop' : '/account';
+  document.getElementById('orders-link').hidden = false;
+  document.getElementById('logout-link').hidden = false;
+}).catch(() => {});
+document.getElementById('logout-link').addEventListener('click', async (e) => {
+  e.preventDefault();
+  await apiCall('/api/auth/logout');
+  location.href = '/';
+});
+apiCall('/api/cart').then(({ count }) => document.getElementById('cart-count').textContent = count||0).catch(() => {});
+
+loadProducts();
+</script>
+</body>
+</html>

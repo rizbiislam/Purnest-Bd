@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Checkout – PureNest</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    .checkout-layout{display:grid;grid-template-columns:1fr 320px;gap:2rem;padding:2rem 0;}
+    @media(max-width:760px){.checkout-layout{grid-template-columns:1fr;}}
+    .payment-option{display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem;border:2px solid #e0e0e0;border-radius:8px;cursor:pointer;margin-bottom:.5rem;transition:border .2s;}
+    .payment-option:has(input:checked){border-color:var(--primary);background:#f1f8f1;}
+    .payment-option input{accent-color:var(--primary);}
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <div class="container">
+    <a class="logo" href="/">🌿 PureNest</a>
+    <div class="nav-links"><a href="/cart">← Back to Cart</a></div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-header"><h1>Checkout</h1></div>
+  <div id="msg"></div>
+  <div class="checkout-layout">
+    <div>
+      <div class="card"><div class="card-body">
+        <h3 style="margin-bottom:1rem;">Shipping Details</h3>
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="fullName" class="form-control" placeholder="Rizbi Islam">
+        </div>
+        <div class="form-group">
+          <label>Shipping Address</label>
+          <textarea id="address" class="form-control" rows="3" placeholder="House, Road, Area, Dhaka"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Phone Number</label>
+          <input type="tel" id="phone" class="form-control" placeholder="+880 1XXXXXXXXX">
+        </div>
+      </div></div>
+
+      <div class="card" style="margin-top:1.5rem;"><div class="card-body">
+        <h3 style="margin-bottom:1rem;">Payment Method</h3>
+        <label class="payment-option">
+          <input type="radio" name="payment" value="cod" checked> 💵 Cash on Delivery
+        </label>
+        <label class="payment-option">
+          <input type="radio" name="payment" value="bkash"> 🔴 bKash
+        </label>
+        <label class="payment-option">
+          <input type="radio" name="payment" value="nagad"> 🟠 Nagad
+        </label>
+        <label class="payment-option">
+          <input type="radio" name="payment" value="card"> 💳 Card
+        </label>
+        <label class="payment-option">
+          <input type="radio" name="payment" value="spg"> 🏦 Online Banking / Mobile Wallet (SPG)
+        </label>
+      </div></div>
+
+      <div class="card" style="margin-top:1.5rem;"><div class="card-body">
+        <h3 style="margin-bottom:1rem;">Voucher Code</h3>
+        <div style="display:flex;gap:.75rem;">
+          <input type="text" id="voucher" class="form-control" placeholder="e.g. WELCOME10" style="text-transform:uppercase;">
+          <button class="btn btn-outline" onclick="applyVoucher()" style="white-space:nowrap;">Apply</button>
+        </div>
+        <div id="voucher-msg" style="margin-top:.5rem;font-size:.85rem;"></div>
+      </div></div>
+    </div>
+
+    <aside>
+      <div class="card"><div class="card-body">
+        <h3 style="margin-bottom:1rem;">Order Summary</h3>
+        <div id="order-items" style="margin-bottom:1rem;font-size:.9rem;color:#555;">Loading…</div>
+        <hr style="margin-bottom:1rem;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;"><span>Subtotal</span><span id="subtotal">—</span></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;color:#2e7d32;" id="discount-row" hidden><span>Discount</span><span id="discount-val">—</span></div>
+        <div style="display:flex;justify-content:space-between;font-weight:700;font-size:1.1rem;margin-top:.75rem;"><span>Total</span><span id="total-val">—</span></div>
+        <button class="btn btn-primary" style="width:100%;margin-top:1.25rem;" onclick="placeOrder()">Place Order</button>
+      </div></div>
+    </aside>
+  </div>
+</div>
+
+<footer><div class="container"><p>&copy; 2025 PureNest</p></div></footer>
+<script src="/js/api.js"></script>
+<script>
+let cartItems=[], cartTotal=0, appliedDiscount=0, appliedVoucher=null;
+
+function msg(text, type='error') {
+  document.getElementById('msg').innerHTML = `<div class="alert alert-${type}">${text}</div>`;
+}
+
+async function init() {
+  try { await apiCall('/api/auth/me'); } catch { location.href='/login'; return; }
+  try {
+    const { items, total } = await apiCall('/api/cart');
+    if (!items.length) { location.href='/cart'; return; }
+    cartItems=items; cartTotal=total;
+    document.getElementById('order-items').innerHTML = items.map(i =>
+      `<div style="display:flex;justify-content:space-between;margin-bottom:.35rem;">
+        <span>${i.product_name} × ${i.quantity}</span>
+        <span>$${(i.price*i.quantity).toFixed(2)}</span>
+      </div>`
+    ).join('');
+    updateTotals();
+  } catch { location.href='/cart'; }
+}
+
+function updateTotals() {
+  document.getElementById('subtotal').textContent = '$'+parseFloat(cartTotal).toFixed(2);
+  if (appliedDiscount > 0) {
+    document.getElementById('discount-row').removeAttribute('hidden');
+    document.getElementById('discount-val').textContent = '-$'+appliedDiscount.toFixed(2);
+  }
+  document.getElementById('total-val').textContent = '$'+(cartTotal - appliedDiscount).toFixed(2);
+}
+
+async function applyVoucher() {
+  const code = document.getElementById('voucher').value.trim().toUpperCase();
+  if (!code) return;
+  try {
+    const { discount, voucher } = await apiCall('/api/checkout/validate-voucher', {
+      method:'POST', body: JSON.stringify({ code, total: cartTotal })
+    });
+    appliedDiscount = discount; appliedVoucher = code;
+    document.getElementById('voucher-msg').innerHTML = `<span style="color:#2e7d32;">✓ Voucher applied — saving $${discount.toFixed(2)}</span>`;
+    updateTotals();
+  } catch (err) {
+    document.getElementById('voucher-msg').innerHTML = `<span style="color:#c62828;">${err.message}</span>`;
+  }
+}
+
+async function placeOrder() {
+  const address       = document.getElementById('address').value.trim();
+  const paymentMethod = document.querySelector('input[name=payment]:checked')?.value;
+  if (!address) return msg('Please enter your shipping address.');
+  try {
+    const { orderId, total } = await apiCall('/api/checkout', {
+      method:'POST',
+      body: JSON.stringify({ shippingAddress: address, paymentMethod, voucherCode: appliedVoucher })
+    });
+    if (paymentMethod === 'spg') {
+      // Full-page redirect to the gateway -- the browser leaves our site here
+      // and only returns via the server-side /api/payment/spg/callback route,
+      // which itself redirects to /order-success or /payment-failed.
+      const { redirectUrl } = await apiCall('/api/payment/spg/create', {
+        method: 'POST', body: JSON.stringify({ orderId, phone: document.getElementById('phone').value.trim() })
+      });
+      location.href = redirectUrl;
+      return;
+    }
+    if (paymentMethod !== 'cod') {
+      // Demo payment confirmation
+      await apiCall('/api/payment/demo-confirm', { method:'POST', body: JSON.stringify({ orderId }) });
+    }
+    location.href = `/order-success?orderId=${orderId}&total=${total}`;
+  } catch (err) { msg(err.message || 'Order failed. Please try again.'); }
+}
+
+init();
+</script>
+</body>
+</html>
